@@ -51,3 +51,19 @@ Ce fichier liste les **3 premières captures** nécessaires pour illustrer les m
 ### `CAPTURE-07` — Bouton `Run NPM Install`
 - **Chapitre** : Module 3 → *Créer, envoyer et démarrer sur cPanel*
 - **Écran à capturer** : section `Detected configuration files` montrant `package.json` détecté et le bouton `Run NPM Install` cliquable.
+
+---
+
+## Liste des captures (vague 3 — Module 4 : CI/CD GitHub Actions & FTPS)
+
+### `CAPTURE-08` — Formulaire `Add FTP Account`
+- **Chapitre** : Module 4 → *Créer un compte FTPS chrooté et les secrets GitHub*
+- **Écran à capturer** : `cPanel ‣ Files ‣ FTP Accounts` avec `Log In = ghadeploy`, `Directory = nodeapp`, `Quota = Unlimited` (masquer le mot de passe, le domaine réel et `cpsess`).
+
+### `CAPTURE-09` — Secrets GitHub Actions
+- **Chapitre** : Module 4 → *Créer un compte FTPS chrooté et les secrets GitHub*
+- **Écran à capturer** : `GitHub ‣ Settings ‣ Secrets and variables ‣ Actions` listant uniquement les noms `CPANEL_FTP_HOST`, `CPANEL_FTP_USER` et `CPANEL_FTP_PASS`.
+
+### `CAPTURE-10` — Run GitHub Actions réussi
+- **Chapitre** : Module 4 → *Configurer le workflow deploy-cpanel.yml*
+- **Écran à capturer** : vue détaillée du job `build-and-deploy` dans l'onglet **Actions** avec toutes les étapes vertes.

@@ -1593,27 +1593,547 @@ Compress-Archive -Path dist-cpanel\* -DestinationPath app-cpanel.zip -Force`,
       description:
         "Automate builds and safe deployments using a chrooted FTP account and the AVG lftp workflow.",
       icon: "git-branch",
-      status: "coming-soon",
+      status: "ready",
       chapters: [
         {
           slug: "compte-ftp-dedie",
-          title: "Create a chrooted FTPS account",
-          summary: "Restrict deployment access strictly to /home/CPANEL_USER/nodeapp/.",
-          status: "draft",
+          title: "Create a chrooted FTPS account and GitHub secrets",
+          summary:
+            "Why AVG uses explicit FTPS instead of SSH or the cPanel API, how to scope access strictly to nodeapp/, and how to add the 3 GitHub secrets.",
+          status: "ready",
           intro: [
-            [{ type: "text", text: "This chapter will walk through creating the scoped FTP user and adding the 3 GitHub secrets." }],
+            [
+              {
+                type: "text",
+                text: "Once your first manual deployment succeeds (",
+              },
+              {
+                type: "link",
+                label: "see Module 3",
+                href: "/en/deploiement-manuel/configurer-cpanel/",
+              },
+              { type: "text", text: "), every " },
+              { type: "code", text: "git push" },
+              { type: "text", text: " to " },
+              { type: "code", text: "main" },
+              {
+                type: "text",
+                text: " can build and ship automatically. This chapter sets up scoped access on cPanel and GitHub.",
+              },
+            ],
           ],
-          sections: [],
+          sections: [
+            {
+              id: "pourquoi-ftps",
+              heading: "1. Why explicit FTPS (not SSH or the cPanel API)",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "Three automation methods are common on cPanel. The table below explains why AVG standardizes on ",
+                    },
+                    { type: "bold", text: "explicit FTPS (port 21 + TLS)" },
+                    { type: "text", text: " (" },
+                    {
+                      type: "link",
+                      label: "see cPanel constraints",
+                      href: "/en/comprendre-cpanel/vue-d-ensemble/#contraintes-reelles",
+                    },
+                    { type: "text", text: "):" },
+                  ],
+                },
+                {
+                  type: "table",
+                  headers: ["Method", "Status on AVG cPanel", "Technical reason"],
+                  rows: [
+                    [
+                      [{ type: "bold", text: "SSH / rsync / scp" }],
+                      [{ type: "text", text: "Unavailable" }],
+                      [{ type: "text", text: "Shell access is disabled on shared CloudLinux accounts." }],
+                    ],
+                    [
+                      [{ type: "bold", text: "cPanel API (port 2083)" }],
+                      [{ type: "text", text: "Blocked in CI" }],
+                      [{ type: "text", text: "GitHub Actions cloud IPs trigger an anti-bot challenge that blocks automated API calls." }],
+                    ],
+                    [
+                      [{ type: "bold", text: "Chrooted FTPS (port 21, TLS)" }],
+                      [{ type: "bold", text: "AVG standard" }],
+                      [{ type: "text", text: "Works reliably from GitHub Actions, encrypts credentials and transfers, and stays scoped to the app folder." }],
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "creer-compte-ftp",
+              heading: "2. Create the dedicated chrooted FTP account",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "Never store primary cPanel credentials in GitHub Actions. Create a dedicated account locked to the application directory (least privilege):",
+                    },
+                  ],
+                },
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "Open " }, { type: "uiPath", parts: ["cPanel", "Files", "FTP Accounts"] }, { type: "text", text: "." }],
+                    [{ type: "text", text: "In " }, { type: "uiField", label: "Log In" }, { type: "text", text: ", enter " }, { type: "code", text: "ghadeploy" }, { type: "text", text: " (and select " }, { type: "code", text: "APP_DOMAIN" }, { type: "text", text: ")." }],
+                    [{ type: "text", text: "Generate a strong random password (24+ characters) and save it in your password manager." }],
+                    [{ type: "text", text: "In " }, { type: "uiField", label: "Directory" }, { type: "text", text: ", replace the prefilled value with exactly " }, { type: "code", text: "nodeapp" }, { type: "text", text: " (absolute path " }, { type: "code", text: "/home/CPANEL_USER/nodeapp" }, { type: "text", text: ")." }],
+                    [{ type: "text", text: "Set " }, { type: "uiField", label: "Quota" }, { type: "text", text: " to " }, { type: "code", text: "Unlimited" }, { type: "text", text: " (or at least 1000 MB), then click " }, { type: "uiButton", label: "Create FTP Account" }, { type: "text", text: "." }],
+                  ],
+                },
+                {
+                  type: "callout",
+                  variant: "important",
+                  title: "Verify Directory before saving",
+                  segments: [
+                    { type: "text", text: "cPanel defaults to " },
+                    { type: "code", text: "public_html/ghadeploy" },
+                    { type: "text", text: " or " },
+                    { type: "code", text: "ghadeploy" },
+                    { type: "text", text: ". Always change it to " },
+                    { type: "code", text: "nodeapp" },
+                    { type: "text", text: " so FTP root " },
+                    { type: "code", text: "/" },
+                    { type: "text", text: " maps directly to " },
+                    { type: "code", text: "/home/CPANEL_USER/nodeapp/" },
+                    { type: "text", text: ", keeping " },
+                    { type: "code", text: "public_html" },
+                    { type: "text", text: " and other sites unreachable." },
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-08",
+                  alt: "Create FTP Account form scoped to nodeapp in cPanel.",
+                  caption: "Dedicated FTP user ghadeploy@APP_DOMAIN locked to /home/CPANEL_USER/nodeapp.",
+                  screenTitle: "cPanel — FTP Accounts (Add FTP Account)",
+                  captureInstructions:
+                    "Open Files ‣ FTP Accounts and capture the form with Log In = ghadeploy, Directory = nodeapp, Quota = Unlimited (mask password, real domain, and cpsess token).",
+                  annotations: [
+                    { index: 1, label: "Dedicated user: ghadeploy", description: "Separate from the main cPanel login and easy to revoke.", tone: "primary" },
+                    { index: 2, label: "Directory: nodeapp", description: "Strict chroot — FTP / points directly to nodeapp/.", tone: "accent" },
+                    { index: 3, label: "Quota: Unlimited or >= 1000 MB", description: "Prevents silent failures while mirroring .next/.", tone: "secondary" },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "recuperer-hote-ftps",
+              heading: "3. Pick the right FTPS hostname",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    { type: "text", text: "Prefer the " },
+                    { type: "bold", text: "direct cPanel server hostname" },
+                    { type: "text", text: " (shown in cPanel's right sidebar or under " },
+                    { type: "uiButton", label: "Configure FTP Client" },
+                    { type: "text", text: ") or account IP rather than " },
+                    { type: "code", text: "ftp.APP_DOMAIN" },
+                    { type: "text", text: ", which breaks behind proxies or before DNS cutover." },
+                  ],
+                },
+                {
+                  type: "callout",
+                  variant: "tip",
+                  title: "Why verify-certificate is disabled in lftp",
+                  segments: [
+                    { type: "text", text: "On shared cPanel servers, the FTPS TLS certificate matches the server hostname rather than each tenant domain. Setting " },
+                    { type: "code", text: "ssl:verify-certificate no" },
+                    { type: "text", text: " prevents SNI rejections while keeping full TLS encryption for credentials and file transfers (" },
+                    { type: "code", text: "ftp:ssl-force true" },
+                    { type: "text", text: " and " },
+                    { type: "code", text: "ftp:ssl-protect-data true" },
+                    { type: "text", text: ")." },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "secrets-github",
+              heading: "4. Add the 3 repository secrets on GitHub",
+              blocks: [
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "Open your repository on GitHub and navigate to " }, { type: "uiPath", parts: ["Settings", "Secrets and variables", "Actions"] }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Click " }, { type: "uiButton", label: "New repository secret" }, { type: "text", text: " and create these three secrets with no quotes or trailing spaces:" }],
+                  ],
+                },
+                {
+                  type: "table",
+                  headers: ["Secret name", "Expected format", "Placeholder example"],
+                  rows: [
+                    [[{ type: "code", text: "CPANEL_FTP_HOST" }], [{ type: "text", text: "cPanel server hostname or account IP" }], [{ type: "code", text: "CPANEL_HOST" }]],
+                    [[{ type: "code", text: "CPANEL_FTP_USER" }], [{ type: "text", text: "Full username including domain" }], [{ type: "code", text: "ghadeploy@APP_DOMAIN" }]],
+                    [[{ type: "code", text: "CPANEL_FTP_PASS" }], [{ type: "text", text: "Password for the dedicated FTP user" }], [{ type: "code", text: "FTP_PASSWORD" }]],
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-09",
+                  alt: "GitHub Actions Secrets page showing CPANEL_FTP_HOST, CPANEL_FTP_USER, and CPANEL_FTP_PASS.",
+                  caption: "The 3 required GitHub secrets (values remain encrypted and hidden).",
+                  screenTitle: "GitHub — Settings ‣ Secrets and variables ‣ Actions",
+                  captureInstructions:
+                    "Capture the Repository secrets list showing only the names CPANEL_FTP_HOST, CPANEL_FTP_USER, and CPANEL_FTP_PASS.",
+                  annotations: [
+                    { index: 1, label: "Exact secret names", description: "Case-sensitive and matching templates/deploy-cpanel.yml.", tone: "primary" },
+                    { index: 2, label: "No database secrets in GitHub", description: "Production .env stays strictly on cPanel with 0600 permissions.", tone: "accent" },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "prerequis-premiere-fois",
+              heading: "5. What the pipeline does NOT do for you",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    { type: "text", text: "Before running GitHub Actions for the first time, complete these one-time cPanel steps (" },
+                    { type: "link", label: "see Module 3", href: "/en/deploiement-manuel/configurer-cpanel/" },
+                    { type: "text", text: "):" },
+                  ],
+                },
+                {
+                  type: "bullets",
+                  items: [
+                    [{ type: "text", text: "The app exists in " }, { type: "uiField", label: "Setup Node.js App" }, { type: "text", text: " (Node 22, root " }, { type: "code", text: "nodeapp" }, { type: "text", text: ", startup " }, { type: "code", text: "server.js" }, { type: "text", text: ")." }],
+                    [{ type: "text", text: "/home/CPANEL_USER/nodeapp/.env exists with " }, { type: "code", text: "0600" }, { type: "text", text: " permissions (never overwritten by CI)." }],
+                    [{ type: "uiButton", label: "Run NPM Install" }, { type: "text", text: " has been executed once to create the " }, { type: "code", text: "node_modules" }, { type: "text", text: " symlink." }],
+                  ],
+                },
+              ],
+            },
+          ],
+          related: [
+            { moduleSlug: "cicd-github-actions", chapterSlug: "workflow-github-actions" },
+            { moduleSlug: "deploiement-manuel", chapterSlug: "configurer-cpanel" },
+          ],
         },
         {
           slug: "workflow-github-actions",
           title: "Configure deploy-cpanel.yml",
-          summary: "Walkthrough of each CI step and when to re-run Run NPM Install.",
-          status: "draft",
+          summary:
+            "Line-by-line guide to the AVG pipeline (webpack build, CloudLinux packaging, lftp FTPS mirror, restart), monorepos, and Run NPM Install rules.",
+          status: "ready",
           intro: [
-            [{ type: "text", text: "The ready-to-copy workflow template is already available in templates/deploy-cpanel.yml." }],
+            [
+              { type: "text", text: "This chapter breaks down " },
+              { type: "code", text: "templates/deploy-cpanel.yml" },
+              { type: "text", text: ". Copy it to " },
+              { type: "code", text: ".github/workflows/deploy-cpanel.yml" },
+              { type: "text", text: " to enable continuous deployment on every push to " },
+              { type: "code", text: "main" },
+              { type: "text", text: "." },
+            ],
           ],
-          sections: [],
+          sections: [
+            {
+              id: "fichier-workflow-complet",
+              heading: "1. Complete ready-to-copy workflow",
+              blocks: [
+                {
+                  type: "code",
+                  filename: ".github/workflows/deploy-cpanel.yml",
+                  language: "yaml",
+                  code: `name: Deploy to cPanel (CloudLinux Root Layout)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cpanel-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build standalone app with webpack
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NODE_ENV: production
+          NODE_OPTIONS: "--max-old-space-size=2048"
+          DATABASE_URL: mysql://build:build@127.0.0.1:3306/build
+          JWT_SECRET: build-only-placeholder-secret-at-least-32-chars
+        run: pnpm exec next build --webpack
+
+      - name: Package CloudLinux root layout (no node_modules)
+        run: |
+          rm -rf dist
+          mkdir -p dist/.next dist/tmp
+          cp -r .next/standalone/.next/. dist/.next/
+          cp -r .next/static dist/.next/static
+          rm -rf dist/.next/node_modules
+          find dist -type l -delete
+          if [ -d public ]; then cp -r public dist/public; else mkdir -p dist/public; fi
+          cp .next/standalone/server.js dist/next-server.js
+          date -u +%Y-%m-%dT%H:%M:%SZ > dist/tmp/restart.txt
+          node -e "const fs=require('fs'),pkg=require('./package.json');fs.writeFileSync('dist/package.json',JSON.stringify({name:pkg.name,version:pkg.version||'1.0.0',private:true,scripts:{start:'node server.js'},dependencies:pkg.dependencies||{}},null,2)+'\n');"
+          cat > dist/server.js <<'EOF'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const envPath = path.join(__dirname, '.env');
+          if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
+            process.loadEnvFile(envPath);
+          }
+          process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+          process.env.HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
+          require('./next-server.js');
+          EOF
+
+      - name: Deploy via FTPS and restart Passenger
+        env:
+          CPANEL_FTP_HOST: \${{ secrets.CPANEL_FTP_HOST }}
+          CPANEL_FTP_USER: \${{ secrets.CPANEL_FTP_USER }}
+          CPANEL_FTP_PASS: \${{ secrets.CPANEL_FTP_PASS }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -u "$CPANEL_FTP_USER","$CPANEL_FTP_PASS" "$CPANEL_FTP_HOST" <<'LFTP_EOF'
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate no
+          set net:max-retries 3
+          set net:timeout 30
+          mkdir -p -f /.next /public /tmp
+          mirror --reverse --dereference --delete --parallel=6 --only-newer dist/.next /.next
+          mirror --reverse --dereference --delete --parallel=6 --only-newer dist/public /public
+          put dist/next-server.js -o /next-server.js
+          put dist/server.js -o /server.js
+          put dist/package.json -o /package.json
+          put dist/tmp/restart.txt -o /tmp/restart.txt
+          bye
+          LFTP_EOF
+          echo "FTPS deploy complete!"`,
+                },
+              ],
+            },
+            {
+              id: "anatomie-pipeline",
+              heading: "2. What each step does (and why)",
+              blocks: [
+                {
+                  type: "table",
+                  headers: ["Block / Option", "Exact role", "Pitfall prevented"],
+                  rows: [
+                    [
+                      [{ type: "code", text: "concurrency" }],
+                      [{ type: "text", text: "Cancels an older run when a newer push arrives." }],
+                      [{ type: "text", text: "Prevents concurrent " }, { type: "code", text: "lftp" }, { type: "text", text: " sessions from corrupting " }, { type: "code", text: ".next/" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "code", text: "workflow_dispatch" }],
+                      [{ type: "text", text: "Adds a manual trigger button in the Actions tab." }],
+                      [{ type: "text", text: "Allows redeploying without an empty commit." }],
+                    ],
+                    [
+                      [{ type: "text", text: "Dummy " }, { type: "code", text: "DATABASE_URL" }],
+                      [{ type: "text", text: "Satisfies compile-time checks during build." }],
+                      [{ type: "text", text: "No real secrets inside workflow YAML or CI logs." }],
+                    ],
+                    [
+                      [{ type: "code", text: "find dist -type l -delete" }],
+                      [{ type: "text", text: "Strips every symlink inside " }, { type: "code", text: "dist/" }, { type: "text", text: "." }],
+                      [{ type: "text", text: "Pure-FTPd rejects remote symlinks and aborts uploads." }],
+                    ],
+                    [
+                      [{ type: "code", text: "set cmd:fail-exit true" }],
+                      [{ type: "text", text: "Fails the job on the first FTPS error." }],
+                      [{ type: "text", text: "Avoids false green runs after partial transfers." }],
+                    ],
+                    [
+                      [{ type: "code", text: "mirror --reverse --delete --parallel=6 --only-newer" }],
+                      [{ type: "text", text: "Uploads 6 files in parallel, transfers only changed files, and prunes stale chunks." }],
+                      [{ type: "text", text: "Fast deploys without stale files piling up in " }, { type: "code", text: ".next/" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "code", text: "put dist/tmp/restart.txt" }],
+                      [{ type: "text", text: "Updates " }, { type: "code", text: "tmp/restart.txt" }, { type: "text", text: " as the very last operation." }],
+                      [{ type: "text", text: "LiteSpeed restarts only after all new files are in place." }],
+                    ],
+                  ],
+                },
+                {
+                  type: "callout",
+                  variant: "tip",
+                  title: "Sensitive files are never overwritten",
+                  segments: [
+                    { type: "text", text: "The " },
+                    { type: "code", text: "lftp" },
+                    { type: "text", text: " script only touches " },
+                    { type: "code", text: "/.next" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "/public" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "/next-server.js" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "/server.js" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "/package.json" },
+                    { type: "text", text: ", and " },
+                    { type: "code", text: "/tmp/restart.txt" },
+                    { type: "text", text: ". It never modifies " },
+                    { type: "code", text: "/.env" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "/node_modules" },
+                    { type: "text", text: ", or " },
+                    { type: "code", text: "/stderr.log" },
+                    { type: "text", text: "." },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "cas-monorepo",
+              heading: "3. Adapt for a monorepo (frontend/ subfolder)",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    { type: "text", text: "If your Next.js app lives inside a subfolder like " },
+                    { type: "code", text: "frontend/" },
+                    { type: "text", text: ", add these lines at the top of the job:" },
+                  ],
+                },
+                {
+                  type: "code",
+                  filename: ".github/workflows/deploy-cpanel.yml (monorepo excerpt)",
+                  language: "yaml",
+                  code: `jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ./frontend/pnpm-lock.yaml`,
+                },
+              ],
+            },
+            {
+              id: "quand-run-npm-install",
+              heading: "4. When to click Run NPM Install manually",
+              blocks: [
+                {
+                  type: "table",
+                  headers: ["Change type", "Required action in cPanel after green run"],
+                  rows: [
+                    [
+                      [{ type: "text", text: "React code, pages, styles, API routes, " }, { type: "code", text: "public/" }],
+                      [{ type: "bold", text: "None" }, { type: "text", text: " — 100% automatic (" }, { type: "code", text: "tmp/restart.txt" }, { type: "text", text: " triggers restart)." }],
+                    ],
+                    [
+                      [{ type: "text", text: "New or upgraded package in " }, { type: "code", text: "dependencies" }],
+                      [{ type: "text", text: "Click " }, { type: "uiButton", label: "Run NPM Install" }, { type: "text", text: " then " }, { type: "uiButton", label: "RESTART" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "text", text: "Build-time plugin (e.g. " }, { type: "code", text: "@sentry/nextjs" }, { type: "text", text: ")" }],
+                      [{ type: "text", text: "Click " }, { type: "uiButton", label: "Run NPM Install" }, { type: "text", text: " then " }, { type: "uiButton", label: "RESTART" }, { type: "text", text: " (" }, { type: "link", label: "see MODULE_NOT_FOUND pitfall", href: "/en/optimiser-nextjs/pieges-esm-et-rendu/#attention-nouvelles-dependances" }, { type: "text", text: ")." }],
+                    ],
+                    [
+                      [{ type: "text", text: "Environment variable change in " }, { type: "code", text: ".env" }],
+                      [{ type: "text", text: "Edit " }, { type: "code", text: ".env" }, { type: "text", text: " in File Manager then click " }, { type: "uiButton", label: "RESTART" }, { type: "text", text: "." }],
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "verifier-pipeline",
+              heading: "5. Run and troubleshoot your first CI/CD deploy",
+              blocks: [
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "Push " }, { type: "code", text: ".github/workflows/deploy-cpanel.yml" }, { type: "text", text: " to " }, { type: "code", text: "main" }, { type: "text", text: " (or trigger " }, { type: "uiPath", parts: ["Actions", "Deploy to cPanel", "Run workflow"] }, { type: "text", text: ")." }],
+                    [{ type: "text", text: "Confirm every step turns green and the log ends with " }, { type: "code", text: "FTPS deploy complete!" }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Open " }, { type: "code", text: "https://APP_DOMAIN/" }, { type: "text", text: " and test a dynamic DB-backed endpoint." }],
+                  ],
+                },
+                {
+                  type: "table",
+                  headers: ["Error in GitHub Actions log", "Cause", "Fix"],
+                  rows: [
+                    [
+                      [{ type: "code", text: "530 Login authentication failed" }],
+                      [{ type: "text", text: "Wrong FTP username or password." }],
+                      [{ type: "text", text: "Ensure " }, { type: "code", text: "CPANEL_FTP_USER" }, { type: "text", text: " includes " }, { type: "code", text: "@APP_DOMAIN" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "code", text: "lftp: mirror --delete" }, { type: "text", text: " fails on stale dir" }],
+                      [{ type: "text", text: "Legacy " }, { type: "code", text: ".next/" }, { type: "text", text: " files from an older manual or Turbopack build." }],
+                      [{ type: "text", text: "Delete " }, { type: "code", text: ".next/" }, { type: "text", text: " once in File Manager and re-run the workflow." }],
+                    ],
+                    [
+                      [{ type: "code", text: "MODULE_NOT_FOUND" }, { type: "text", text: " after green run" }],
+                      [{ type: "text", text: "New dependency in " }, { type: "code", text: "package.json" }, { type: "text", text: " missing from " }, { type: "code", text: "nodevenv" }, { type: "text", text: "." }],
+                      [{ type: "text", text: "Click " }, { type: "uiButton", label: "Run NPM Install" }, { type: "text", text: " then " }, { type: "uiButton", label: "RESTART" }, { type: "text", text: " in cPanel." }],
+                    ],
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-10",
+                  alt: "Successful Deploy to cPanel (CloudLinux Root Layout) workflow run in GitHub Actions.",
+                  caption: "Green GitHub Actions run: webpack build, packaging without node_modules, and FTPS sync.",
+                  screenTitle: "GitHub Actions — Successful run",
+                  captureInstructions:
+                    "Open the Actions tab of a deployed AVG repo and capture the expanded build-and-deploy job showing all green checkmarks.",
+                  annotations: [
+                    { index: 1, label: "Build standalone app with webpack", description: "Produces a lean CloudLinux-ready artifact.", tone: "primary" },
+                    { index: 2, label: "Package CloudLinux root layout", description: "Strips .next/node_modules and symlinks, writes server.js and restart.txt.", tone: "secondary" },
+                    { index: 3, label: "Deploy via FTPS and restart Passenger", description: "Encrypted lftp sync and automatic restart.", tone: "accent" },
+                  ],
+                },
+              ],
+            },
+          ],
+          related: [
+            { moduleSlug: "cicd-github-actions", chapterSlug: "compte-ftp-dedie" },
+            { moduleSlug: "optimiser-nextjs", chapterSlug: "configuration-et-build" },
+            { moduleSlug: "depannage-et-nodejs", chapterSlug: "playbook-erreurs" },
+          ],
         },
       ],
     },
