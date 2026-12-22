@@ -921,29 +921,669 @@ export const db = drizzle(globalThis.__drizzle_pool, { schema, mode: "default" }
       slug: "deploiement-manuel",
       title: "Manual deployment",
       description:
-        "Illustrated step-by-step walkthrough to package, upload, install, and start your app manually.",
+        "Complete step-by-step walkthrough from building on your local PC to starting and verifying the app on cPanel.",
       icon: "upload",
-      status: "coming-soon",
+      status: "ready",
       chapters: [
         {
           slug: "preparer-archive",
-          title: "Prepare the standalone archive",
-          summary: "Build and clean the archive without node_modules or symlinks.",
-          status: "draft",
+          title: "Prepare the package on your PC",
+          summary:
+            "Build locally, assemble the CloudLinux Root Layout folder, and produce a clean .zip without node_modules.",
+          status: "ready",
           intro: [
-            [{ type: "text", text: "Planned for the next iteration after Modules 1 and 2 are reviewed and screenshots are added." }],
+            [
+              {
+                type: "text",
+                text: "This procedure walks you from your local workstation to an archive ready for cPanel. It uses ",
+              },
+              { type: "bold", text: "Next.js as the primary reference" },
+              {
+                type: "text",
+                text: ", while also showing the exact equivalent for plain Node.js, Express, and Vue.js projects.",
+              },
+            ],
+            [
+              { type: "text", text: "Before starting, review the " },
+              {
+                type: "link",
+                label: "expected CloudLinux directory layout",
+                href: "/en/comprendre-cpanel/architecture-cloudlinux/#structure-attendue",
+              },
+              { type: "text", text: " and " },
+              {
+                type: "link",
+                label: "optimized Next.js configuration",
+                href: "/en/optimiser-nextjs/configuration-et-build/#next-config-optimal",
+              },
+              { type: "text", text: "." },
+            ],
           ],
-          sections: [],
+          sections: [
+            {
+              id: "verifier-configuration",
+              heading: "1. Verify project configuration before building",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "Catching misconfigurations locally avoids wasted upload cycles. Check these four items in your repository:",
+                    },
+                  ],
+                },
+                {
+                  type: "steps",
+                  items: [
+                    [
+                      { type: "bold", text: "Standalone mode & images:" },
+                      { type: "text", text: " confirm " },
+                      { type: "code", text: "next.config.ts" },
+                      { type: "text", text: " sets " },
+                      { type: "code", text: "output: 'standalone'" },
+                      { type: "text", text: " and " },
+                      { type: "code", text: "images: { unoptimized: true }" },
+                      { type: "text", text: " (" },
+                      {
+                        type: "link",
+                        label: "see recommended config",
+                        href: "/en/optimiser-nextjs/configuration-et-build/#next-config-optimal",
+                      },
+                      { type: "text", text: ")." },
+                    ],
+                    [
+                      { type: "bold", text: "ESM packages & dynamic routes:" },
+                      { type: "text", text: " confirm no ESM-only package like " },
+                      { type: "code", text: "next-mdx-remote" },
+                      { type: "text", text: " remains in " },
+                      { type: "code", text: "serverExternalPackages" },
+                      { type: "text", text: " and any route calling " },
+                      { type: "code", text: "cookies()" },
+                      { type: "text", text: " exports " },
+                      { type: "code", text: "export const dynamic = 'force-dynamic'" },
+                      { type: "text", text: " (" },
+                      {
+                        type: "link",
+                        label: "see ESM and rendering pitfalls",
+                        href: "/en/optimiser-nextjs/pieges-esm-et-rendu/",
+                      },
+                      { type: "text", text: ")." },
+                    ],
+                    [
+                      { type: "bold", text: "Outbound database port:" },
+                      { type: "text", text: " confirm your database port is reachable from cPanel — local or allowed MySQL, never blocked ports like " },
+                      { type: "code", text: "27017" },
+                      { type: "text", text: " (" },
+                      {
+                        type: "link",
+                        label: "see allowed outbound ports",
+                        href: "/en/comprendre-cpanel/vue-d-ensemble/#pare-feu-sortant",
+                      },
+                      { type: "text", text: ")." },
+                    ],
+                    [
+                      { type: "bold", text: "Clean dependencies:" },
+                      { type: "text", text: " remove Vercel-specific packages (" },
+                      { type: "code", text: "@vercel/analytics" },
+                      { type: "text", text: ", " },
+                      { type: "code", text: "@vercel/speed-insights" },
+                      { type: "text", text: ") so shared hosting installs stay lean." },
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "build-local",
+              heading: "2. Build the project on your local PC",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    { type: "text", text: "Inside your Next.js project folder, install locked dependencies and build with " },
+                    { type: "code", text: "--webpack" },
+                    { type: "text", text: " (" },
+                    {
+                      type: "link",
+                      label: "why Turbopack is avoided",
+                      href: "/en/optimiser-nextjs/configuration-et-build/#pourquoi-webpack",
+                    },
+                    { type: "text", text: "):" },
+                  ],
+                },
+                {
+                  type: "code",
+                  filename: "Local terminal (Next.js)",
+                  language: "bash",
+                  code: `pnpm install --frozen-lockfile
+NEXT_TELEMETRY_DISABLED=1 pnpm exec next build --webpack`,
+                  caption:
+                    "If your build requires environment variables, pass placeholder values only (never embed real secrets in client bundles).",
+                },
+                {
+                  type: "paragraph",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "For other JavaScript project types, use the matching build command and artifact:",
+                    },
+                  ],
+                },
+                {
+                  type: "table",
+                  headers: ["Project type", "Local build command", "Files to ship into nodeapp/"],
+                  rows: [
+                    [
+                      [{ type: "bold", text: "Next.js (reference)" }],
+                      [{ type: "code", text: "pnpm exec next build --webpack" }],
+                      [
+                        { type: "code", text: ".next/" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "public/" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "next-server.js" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "server.js" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "package.json" },
+                      ],
+                    ],
+                    [
+                      [{ type: "bold", text: "Plain Node.js / Express" }],
+                      [{ type: "code", text: "pnpm run build" }, { type: "text", text: " (if TypeScript) or none" }],
+                      [
+                        { type: "text", text: "Compiled code (" },
+                        { type: "code", text: "dist/" },
+                        { type: "text", text: " or " },
+                        { type: "code", text: "src/" },
+                        { type: "text", text: "), " },
+                        { type: "code", text: "server.js" },
+                        { type: "text", text: " listening on " },
+                        { type: "code", text: "process.env.PORT" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "package.json" },
+                      ],
+                    ],
+                    [
+                      [{ type: "bold", text: "Vue.js (static Vite SPA)" }],
+                      [{ type: "code", text: "pnpm run build" }, { type: "text", text: " (outputs " }, { type: "code", text: "dist/" }, { type: "text", text: ")" }],
+                      [
+                        { type: "text", text: "No Node.js needed in production: upload " },
+                        { type: "code", text: "dist/*" },
+                        { type: "text", text: " straight into " },
+                        { type: "code", text: "public_html/" },
+                        { type: "text", text: " (0 MB RAM)." },
+                      ],
+                    ],
+                    [
+                      [{ type: "bold", text: "Vue / Nuxt SSR" }],
+                      [{ type: "code", text: "pnpm run build" }, { type: "text", text: " (outputs " }, { type: "code", text: ".output/" }, { type: "text", text: ")" }],
+                      [
+                        { type: "code", text: ".output/" },
+                        { type: "text", text: ", a " },
+                        { type: "code", text: "server.js" },
+                        { type: "text", text: " wrapper loading " },
+                        { type: "code", text: ".env" },
+                        { type: "text", text: " then importing " },
+                        { type: "code", text: ".output/server/index.mjs" },
+                        { type: "text", text: "." },
+                      ],
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "assembler-racine",
+              heading: "3. Assemble the deployment folder and create the .zip",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    { type: "text", text: "To match the " },
+                    {
+                      type: "link",
+                      label: "CloudLinux Root Layout",
+                      href: "/en/comprendre-cpanel/architecture-cloudlinux/#structure-attendue",
+                    },
+                    {
+                      type: "text",
+                      text: ", assemble a clean ",
+                    },
+                    { type: "code", text: "dist-cpanel/" },
+                    {
+                      type: "text",
+                      text: " folder where ",
+                    },
+                    { type: "code", text: "server.js" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "next-server.js" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: ".next/" },
+                    { type: "text", text: ", and " },
+                    { type: "code", text: "package.json" },
+                    { type: "text", text: " sit at the top level — without " },
+                    { type: "code", text: "node_modules" },
+                    { type: "text", text: " or " },
+                    { type: "code", text: ".env" },
+                    { type: "text", text: ":" },
+                  ],
+                },
+                {
+                  type: "code",
+                  filename: "Bash (macOS / Linux / Git Bash)",
+                  language: "bash",
+                  code: `rm -rf dist-cpanel app-cpanel.zip
+mkdir -p dist-cpanel/.next dist-cpanel/tmp
+
+# 1. Copy standalone build and static assets at root
+cp -r .next/standalone/.next/. dist-cpanel/.next/
+cp -r .next/static dist-cpanel/.next/static
+rm -rf dist-cpanel/.next/node_modules
+find dist-cpanel -type l -delete
+
+if [ -d public ]; then cp -r public dist-cpanel/public; else mkdir -p dist-cpanel/public; fi
+
+# 2. Rename Next.js server and create server.js wrapper
+cp .next/standalone/server.js dist-cpanel/next-server.js
+date -u +%Y-%m-%dT%H:%M:%SZ > dist-cpanel/tmp/restart.txt
+
+cat > dist-cpanel/server.js <<'EOF'
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const envPath = path.join(__dirname, '.env');
+if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+process.env.HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
+require('./next-server.js');
+EOF
+
+# 3. Write production-only package.json (no devDependencies, no type:module)
+node -e "const fs=require('fs'),pkg=require('./package.json');fs.writeFileSync('dist-cpanel/package.json',JSON.stringify({name:pkg.name,version:pkg.version||'1.0.0',private:true,scripts:{start:'node server.js'},dependencies:pkg.dependencies||{}},null,2)+'\n');"
+
+# 4. Zip contents (not the parent folder)
+(cd dist-cpanel && zip -r ../app-cpanel.zip .)`,
+                  caption:
+                    "Important: compress the contents of dist-cpanel/ so server.js sits directly at the root of the .zip archive.",
+                },
+                {
+                  type: "code",
+                  filename: "PowerShell (Windows)",
+                  language: "powershell",
+                  code: `Remove-Item -Recurse -Force -ErrorAction SilentlyContinue dist-cpanel, app-cpanel.zip
+New-Item -ItemType Directory -Force -Path dist-cpanel\.next, dist-cpanel\tmp | Out-Null
+
+Copy-Item -Recurse -Force .next\standalone\.next\* dist-cpanel\.next\
+Copy-Item -Recurse -Force .next\static dist-cpanel\.next\static
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue dist-cpanel\.next\node_modules
+Get-ChildItem -Recurse -Force dist-cpanel | Where-Object { $_.LinkType } | Remove-Item -Force
+
+if (Test-Path public) { Copy-Item -Recurse -Force public dist-cpanel\public } else { New-Item -ItemType Directory -Force -Path dist-cpanel\public | Out-Null }
+Copy-Item -Force .next\standalone\server.js dist-cpanel\next-server.js
+[System.IO.File]::WriteAllText((Resolve-Path dist-cpanel\tmp).Path + "\restart.txt", (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") + "\`n", (New-Object System.Text.UTF8Encoding($false)))
+
+@'
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const envPath = path.join(__dirname, '.env');
+if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+process.env.HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
+require('./next-server.js');
+'@ | Out-File -FilePath dist-cpanel\server.js -Encoding ascii
+
+node -e "const fs=require('fs'),pkg=require('./package.json');fs.writeFileSync('dist-cpanel/package.json',JSON.stringify({name:pkg.name,version:pkg.version||'1.0.0',private:true,scripts:{start:'node server.js'},dependencies:pkg.dependencies||{}},null,2)+'\n');"
+Compress-Archive -Path dist-cpanel\* -DestinationPath app-cpanel.zip -Force`,
+                },
+              ],
+            },
+            {
+              id: "controler-archive",
+              heading: "4. Verify the archive before uploading",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    { type: "text", text: "Confirm these four checks inside " },
+                    { type: "code", text: "dist-cpanel/" },
+                    { type: "text", text: " before opening cPanel:" },
+                  ],
+                },
+                {
+                  type: "bullets",
+                  items: [
+                    [{ type: "code", text: "server.js" }, { type: "text", text: ", " }, { type: "code", text: "next-server.js" }, { type: "text", text: ", and " }, { type: "code", text: "package.json" }, { type: "text", text: " sit at the top level." }],
+                    [{ type: "code", text: ".next/static/" }, { type: "text", text: " is present and " }, { type: "code", text: ".next/node_modules/" }, { type: "text", text: " has been removed." }],
+                    [{ type: "text", text: "No " }, { type: "code", text: "node_modules/" }, { type: "text", text: " folder and no " }, { type: "code", text: ".env" }, { type: "text", text: " file exist in the archive." }],
+                    [{ type: "text", text: "The generated " }, { type: "code", text: "package.json" }, { type: "text", text: " omits both " }, { type: "code", text: "devDependencies" }, { type: "text", text: " and " }, { type: "code", text: "\"type\": \"module\"" }, { type: "text", text: "." }],
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-04",
+                  alt: "Local dist-cpanel folder contents ready to be archived into app-cpanel.zip.",
+                  caption: "Local dist-cpanel/ directory before compression: lean, root-aligned, and without node_modules.",
+                  screenTitle: "Local workstation — dist-cpanel/ contents",
+                  captureInstructions:
+                    "Show the contents of dist-cpanel/ (with hidden folders visible) displaying .next, public, tmp, next-server.js, server.js, and package.json.",
+                  annotations: [
+                    {
+                      index: 1,
+                      label: ".next folder including static/",
+                      description: "Without .next/node_modules so CloudLinux resolution stays clean.",
+                      tone: "primary",
+                    },
+                    {
+                      index: 2,
+                      label: "server.js + next-server.js side by side",
+                      description: "cPanel startup wrapper separated from Next.js server output.",
+                      tone: "secondary",
+                    },
+                    {
+                      index: 3,
+                      label: "Production-only package.json",
+                      description: "Contains only runtime dependencies for fast Run NPM Install.",
+                      tone: "accent",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          related: [
+            { moduleSlug: "deploiement-manuel", chapterSlug: "configurer-cpanel" },
+            { moduleSlug: "comprendre-cpanel", chapterSlug: "architecture-cloudlinux" },
+          ],
         },
         {
           slug: "configurer-cpanel",
-          title: "Create, install, and start on cPanel",
-          summary: "Configure Setup Node.js App, run Run NPM Install, and check logs.",
-          status: "draft",
+          title: "Create, upload, and start on cPanel",
+          summary:
+            "The exact cPanel sequence: create the app, upload and extract the .zip, click Run NPM Install, add .env, and restart.",
+          status: "ready",
           intro: [
-            [{ type: "text", text: "This chapter will include annotated screenshots of the cPanel interface." }],
+            [
+              { type: "text", text: "Once " },
+              { type: "code", text: "app-cpanel.zip" },
+              {
+                type: "text",
+                text: " is ready on your workstation, follow the exact order below in cPanel so CloudLinux initializes ",
+              },
+              { type: "code", text: "nodevenv" },
+              { type: "text", text: " and links " },
+              { type: "code", text: "node_modules" },
+              { type: "text", text: " cleanly." },
+            ],
           ],
-          sections: [],
+          sections: [
+            {
+              id: "creer-dossier-et-app",
+              heading: "1. Create the folder and register the Node.js app",
+              blocks: [
+                {
+                  type: "callout",
+                  variant: "important",
+                  title: "Follow this exact order",
+                  segments: [
+                    { type: "text", text: "Always create the application in " },
+                    { type: "uiPath", parts: ["Setup Node.js App"] },
+                    { type: "text", text: " before clicking " },
+                    { type: "uiButton", label: "Run NPM Install" },
+                    { type: "text", text: ": creation initializes the " },
+                    { type: "code", text: "node_modules" },
+                    { type: "text", text: " symlink to " },
+                    { type: "code", text: "nodevenv" },
+                    { type: "text", text: "." },
+                  ],
+                },
+                {
+                  type: "steps",
+                  items: [
+                    [
+                      { type: "text", text: "Open " },
+                      { type: "uiPath", parts: ["cPanel", "Files", "File Manager"] },
+                      { type: "text", text: ", go to " },
+                      { type: "code", text: "/home/CPANEL_USER/" },
+                      { type: "text", text: ", and create the " },
+                      { type: "code", text: "nodeapp" },
+                      { type: "text", text: " folder (outside " },
+                      { type: "code", text: "public_html" },
+                      { type: "text", text: ")." },
+                    ],
+                    [
+                      { type: "text", text: "Open " },
+                      { type: "uiPath", parts: ["cPanel", "Software", "Setup Node.js App"] },
+                      { type: "text", text: " and click " },
+                      { type: "uiButton", label: "+ CREATE APPLICATION" },
+                      { type: "text", text: "." },
+                    ],
+                    [{ type: "text", text: "Fill in the configuration fields:" }],
+                  ],
+                },
+                {
+                  type: "table",
+                  headers: ["cPanel field", "Value", "Reason"],
+                  rows: [
+                    [
+                      [{ type: "uiField", label: "Node.js version" }],
+                      [{ type: "code", text: "22.x" }, { type: "text", text: " (e.g. " }, { type: "code", text: "22.24.0" }, { type: "text", text: ")" }],
+                      [{ type: "text", text: "Required for " }, { type: "code", text: "process.loadEnvFile()" }, { type: "text", text: " in " }, { type: "code", text: "server.js" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "uiField", label: "Application mode" }],
+                      [{ type: "code", text: "Production" }],
+                      [{ type: "text", text: "Sets " }, { type: "code", text: "NODE_ENV=production" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "uiField", label: "Application root" }],
+                      [{ type: "code", text: "nodeapp" }],
+                      [{ type: "text", text: "Folder created in step 1." }],
+                    ],
+                    [
+                      [{ type: "uiField", label: "Application URL" }],
+                      [{ type: "code", text: "APP_DOMAIN" }, { type: "text", text: " or " }, { type: "code", text: "app.APP_DOMAIN" }],
+                      [
+                        { type: "text", text: "Target domain or subdomain (" },
+                        {
+                          type: "link",
+                          label: "see domain vs subdomain",
+                          href: "/en/comprendre-cpanel/domaine-et-prerequis/#domaine-ou-sous-domaine",
+                        },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [{ type: "uiField", label: "Application startup file" }],
+                      [{ type: "code", text: "server.js" }],
+                      [{ type: "text", text: "Startup wrapper entry point." }],
+                    ],
+                  ],
+                },
+                {
+                  type: "steps",
+                  items: [
+                    [
+                      { type: "text", text: "Click " },
+                      { type: "uiButton", label: "CREATE" },
+                      { type: "text", text: " at the top right." },
+                    ],
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-05",
+                  alt: "Filled + CREATE APPLICATION form in cPanel Setup Node.js App.",
+                  caption: "Required fields before clicking CREATE.",
+                  screenTitle: "Setup Node.js App — Create application",
+                  captureInstructions:
+                    "Capture the + CREATE APPLICATION form showing Node.js version (22.x), Application mode (Production), Application root (nodeapp), Application URL, and Application startup file (server.js). Blur the real domain and cpsess token.",
+                  annotations: [
+                    { index: 1, label: "Node.js 22.x", description: "Required for built-in .env loading.", tone: "primary" },
+                    { index: 2, label: "Application root: nodeapp", description: "Points to /home/CPANEL_USER/nodeapp.", tone: "secondary" },
+                    { index: 3, label: "Startup file: server.js", description: "Matches the wrapper inside your archive.", tone: "accent" },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "uploader-et-extraire",
+              heading: "2. Upload and extract app-cpanel.zip into nodeapp",
+              blocks: [
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "Open " }, { type: "uiPath", parts: ["File Manager", "/home/CPANEL_USER/nodeapp/"] }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Click " }, { type: "uiButton", label: "Upload" }, { type: "text", text: " and select " }, { type: "code", text: "app-cpanel.zip" }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Right-click " }, { type: "code", text: "app-cpanel.zip" }, { type: "text", text: " and choose " }, { type: "uiButton", label: "Extract" }, { type: "text", text: " into " }, { type: "code", text: "/home/CPANEL_USER/nodeapp" }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Delete " }, { type: "code", text: "app-cpanel.zip" }, { type: "text", text: " once extracted." }],
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-06",
+                  alt: "File Manager Extract dialog targeting /home/CPANEL_USER/nodeapp.",
+                  caption: "Extracting app-cpanel.zip directly into /home/CPANEL_USER/nodeapp.",
+                  screenTitle: "File Manager — Extract into nodeapp/",
+                  captureInstructions:
+                    "Capture the Extract modal in File Manager showing the target path /home/CPANEL_USER/nodeapp (blurring the real username and cpsess token).",
+                  annotations: [
+                    { index: 1, label: "Target path: /home/CPANEL_USER/nodeapp", description: "Extract at the root of nodeapp, not inside a nested subfolder.", tone: "primary" },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "run-npm-install",
+              heading: "3. Install server dependencies (Run NPM Install)",
+              blocks: [
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "Return to " }, { type: "uiPath", parts: ["Setup Node.js App"] }, { type: "text", text: " and edit the application." }],
+                    [{ type: "text", text: "Under " }, { type: "uiField", label: "Detected configuration files" }, { type: "text", text: ", verify " }, { type: "code", text: "package.json" }, { type: "text", text: " is listed, then click " }, { type: "uiButton", label: "Run NPM Install" }, { type: "text", text: "." }],
+                    [
+                      { type: "text", text: "Wait for the green confirmation. CloudLinux creates the " },
+                      { type: "code", text: "node_modules" },
+                      { type: "text", text: " symlink to " },
+                      { type: "code", text: "nodevenv" },
+                      { type: "text", text: " (" },
+                      {
+                        type: "link",
+                        label: "why this symlink matters",
+                        href: "/en/comprendre-cpanel/architecture-cloudlinux/#structure-attendue",
+                      },
+                      { type: "text", text: ")." },
+                    ],
+                  ],
+                },
+                {
+                  type: "figure",
+                  captureId: "CAPTURE-07",
+                  alt: "Active Run NPM Install button under Detected configuration files in Setup Node.js App.",
+                  caption: "cPanel detects package.json and enables Run NPM Install.",
+                  screenTitle: "Setup Node.js App — Run NPM Install",
+                  captureInstructions:
+                    "Capture the Detected configuration files section showing package.json and the clickable Run NPM Install button (without exposing usernames or cpsess tokens).",
+                  annotations: [
+                    { index: 1, label: "Detected package.json", description: "Production-only dependency list.", tone: "secondary" },
+                    { index: 2, label: "Run NPM Install", description: "Installs packages in nodevenv and creates the node_modules symlink.", tone: "accent" },
+                  ],
+                },
+              ],
+            },
+            {
+              id: "env-et-htaccess",
+              heading: "4. Create .env (0600) and check .htaccess",
+              blocks: [
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "In " }, { type: "uiPath", parts: ["File Manager", "Settings"] }, { type: "text", text: ", enable " }, { type: "uiField", label: "Show Hidden Files (dotfiles)" }, { type: "text", text: "." }],
+                    [
+                      { type: "text", text: "In " },
+                      { type: "code", text: "/home/CPANEL_USER/nodeapp/" },
+                      { type: "text", text: ", create " },
+                      { type: "code", text: ".env" },
+                      { type: "text", text: ", paste your production variables (with percent-encoded special chars in " },
+                      { type: "code", text: "DATABASE_URL" },
+                      { type: "text", text: "), and set permissions to " },
+                      { type: "code", text: "0600" },
+                      { type: "text", text: " (" },
+                      {
+                        type: "link",
+                        label: "see .env rules",
+                        href: "/en/optimiser-nextjs/base-de-donnees-et-env/#source-unique-env",
+                      },
+                      { type: "text", text: ")." },
+                    ],
+                    [{ type: "text", text: "Leave the " }, { type: "uiField", label: "Environment variables" }, { type: "text", text: " UI section empty." }],
+                    [
+                      { type: "text", text: "Check " },
+                      { type: "code", text: "public_html/.htaccess" },
+                      { type: "text", text: " to remove any legacy " },
+                      { type: "code", text: "301" },
+                      { type: "text", text: " redirect (" },
+                      {
+                        type: "link",
+                        label: "see .htaccess cleanup",
+                        href: "/en/comprendre-cpanel/domaine-et-prerequis/#nettoyer-htaccess",
+                      },
+                      { type: "text", text: ")." },
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "demarrer-et-verifier",
+              heading: "5. Restart and verify live",
+              blocks: [
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "In " }, { type: "uiPath", parts: ["Setup Node.js App"] }, { type: "text", text: ", click " }, { type: "uiButton", label: "RESTART" }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Open " }, { type: "code", text: "https://APP_DOMAIN/" }, { type: "text", text: " plus an API or dynamic route that queries the database to verify " }, { type: "code", text: ".env" }, { type: "text", text: " is loaded." }],
+                    [{ type: "text", text: "If you see a " }, { type: "code", text: "500" }, { type: "text", text: " error, inspect " }, { type: "code", text: "/home/CPANEL_USER/nodeapp/stderr.log" }, { type: "text", text: " in File Manager." }],
+                  ],
+                },
+                {
+                  type: "callout",
+                  variant: "tip",
+                  title: "Subsequent manual updates",
+                  segments: [
+                    { type: "text", text: "For future updates, never recreate the app or overwrite " },
+                    { type: "code", text: ".env" },
+                    { type: "text", text: ". Replace " },
+                    { type: "code", text: ".next/" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "public/" },
+                    { type: "text", text: ", " },
+                    { type: "code", text: "next-server.js" },
+                    { type: "text", text: ", and " },
+                    { type: "code", text: "package.json" },
+                    { type: "text", text: ", click " },
+                    { type: "uiButton", label: "Run NPM Install" },
+                    { type: "text", text: " only if " },
+                    { type: "code", text: "dependencies" },
+                    { type: "text", text: " changed, then click " },
+                    { type: "uiButton", label: "RESTART" },
+                    { type: "text", text: "." },
+                  ],
+                },
+              ],
+            },
+          ],
+          related: [
+            { moduleSlug: "deploiement-manuel", chapterSlug: "preparer-archive" },
+            { moduleSlug: "cicd-github-actions", chapterSlug: "workflow-github-actions" },
+          ],
         },
       ],
     },

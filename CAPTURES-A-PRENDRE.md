@@ -31,3 +31,23 @@ Ce fichier liste les **3 premières captures** nécessaires pour illustrer les m
 ### `CAPTURE-03` — Section Environment variables vide
 - **Chapitre** : Module 2 → *Base de données sobre et variables .env*
 - **Écran à capturer** : bas de la page `Setup Node.js App` montrant la section **Environment variables** vide (`NO RESULT FOUND` + bouton `+ ADD VARIABLE`).
+
+---
+
+## Liste des captures (vague 2 — Module 3 : Déploiement manuel)
+
+### `CAPTURE-04` — Dossier local `dist-cpanel/`
+- **Chapitre** : Module 3 → *Préparer le paquet sur votre PC*
+- **Écran à capturer** : dossier local `dist-cpanel/` (fichiers cachés affichés) ou sortie terminal montrant `.next`, `public`, `tmp`, `next-server.js`, `server.js`, `package.json` sans `node_modules`.
+
+### `CAPTURE-05` — Formulaire `+ CREATE APPLICATION`
+- **Chapitre** : Module 3 → *Créer, envoyer et démarrer sur cPanel*
+- **Écran à capturer** : formulaire `Setup Node.js App ‣ + CREATE APPLICATION` rempli (`22.x`, `Production`, `nodeapp`, `APP_DOMAIN`, `server.js`). Masquer le vrai domaine et le jeton `cpsess`.
+
+### `CAPTURE-06` — Extraction dans `File Manager`
+- **Chapitre** : Module 3 → *Créer, envoyer et démarrer sur cPanel*
+- **Écran à capturer** : fenêtre `Extract` sur `app-cpanel.zip` ciblant `/home/CPANEL_USER/nodeapp`.
+
+### `CAPTURE-07` — Bouton `Run NPM Install`
+- **Chapitre** : Module 3 → *Créer, envoyer et démarrer sur cPanel*
+- **Écran à capturer** : section `Detected configuration files` montrant `package.json` détecté et le bouton `Run NPM Install` cliquable.
