@@ -1,0 +1,86 @@
+name: Deploy to cPanel (CloudLinux Root Layout)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build standalone app with webpack
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NODE_ENV: production
+          NODE_OPTIONS: "--max-old-space-size=2048"
+          DATABASE_URL: mysql://build:build@127.0.0.1:3306/build
+          JWT_SECRET: build-only-placeholder-secret-at-least-32-chars
+        run: pnpm exec next build --webpack
+
+      - name: Package CloudLinux root layout (no node_modules)
+        run: |
+          rm -rf dist
+          mkdir -p dist/.next dist/tmp
+          cp -r .next/standalone/.next/. dist/.next/
+          cp -r .next/static dist/.next/static
+          rm -rf dist/.next/node_modules
+          find dist -type l -delete
+          if [ -d public ]; then cp -r public dist/public; else mkdir -p dist/public; fi
+          cp .next/standalone/server.js dist/next-server.js
+          date -u +%Y-%m-%dT%H:%M:%SZ > dist/tmp/restart.txt
+          node -e "const fs=require('fs'),pkg=require('./package.json');fs.writeFileSync('dist/package.json',JSON.stringify({name:pkg.name,version:pkg.version||'1.0.0',private:true,scripts:{start:'node server.js'},dependencies:pkg.dependencies||{}},null,2)+'\n');"
+          cat > dist/server.js <<'EOF'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const envPath = path.join(__dirname, '.env');
+          if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
+            process.loadEnvFile(envPath);
+          }
+          process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+          process.env.HOSTNAME = process.env.HOSTNAME || '0.0.0.0';
+          require('./next-server.js');
+          EOF
+
+      - name: Deploy via FTPS and restart Passenger
+        env:
+          CPANEL_FTP_HOST: ${{ secrets.CPANEL_FTP_HOST }}
+          CPANEL_FTP_USER: ${{ secrets.CPANEL_FTP_USER }}
+          CPANEL_FTP_PASS: ${{ secrets.CPANEL_FTP_PASS }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -u "$CPANEL_FTP_USER","$CPANEL_FTP_PASS" "$CPANEL_FTP_HOST" <<'LFTP_EOF'
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate no
+          set net:max-retries 3
+          set net:timeout 30
+          mkdir -p -f /.next /public /tmp
+          mirror --reverse --dereference --delete --parallel=6 --only-newer dist/.next /.next
+          mirror --reverse --dereference --delete --parallel=6 --only-newer dist/public /public
+          put dist/next-server.js -o /next-server.js
+          put dist/server.js -o /server.js
+          put dist/package.json -o /package.json
+          put dist/tmp/restart.txt -o /tmp/restart.txt
+          bye
+          LFTP_EOF
