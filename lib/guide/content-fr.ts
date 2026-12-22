@@ -2695,29 +2695,420 @@ jobs:
       slug: "depannage-et-nodejs",
       title: "Node.js générique & Dépannage",
       description:
-        "Playbook des erreurs réelles rencontrées chez AVG et adaptations pour Express, Fastify ou NestJS.",
+        "Catalogue des erreurs réellement rencontrées sur le cPanel AVG et guide d'adaptation pour Express, Fastify ou NestJS.",
       icon: "wrench",
-      status: "coming-soon",
+      status: "ready",
       chapters: [
         {
           slug: "playbook-erreurs",
-          title: "Playbook des erreurs fréquentes",
-          summary: "Fiches symptôme → cause → solution (ER_TOO_LONG_IDENT, EEXIST, MODULE_NOT_FOUND, timeout 30 s).",
-          status: "draft",
+          title: "Playbook des erreurs réelles AVG",
+          summary:
+            "Uniquement les incidents réellement rencontrés et vérifiés chez AVG : symptôme exact, cause racine et correction éprouvée.",
+          status: "ready",
           intro: [
-            [{ type: "text", text: "Ce chapitre rassemblera toutes les fiches de diagnostic issues des migrations réelles AVG." }],
+            [
+              {
+                type: "text",
+                text: "Ce playbook ne contient ",
+              },
+              { type: "bold", text: "aucune erreur inventée" },
+              {
+                type: "text",
+                text: " : chaque entrée correspond à un incident réel diagnostiqué et résolu sur l'hébergement cPanel (CloudLinux / LiteSpeed) d'Africa Venture Group. L'équipe est invitée à compléter cette liste par Pull Request au fil des nouvelles rencontres.",
+              },
+            ],
           ],
-          sections: [],
+          sections: [
+            {
+              id: "erreurs-bdd-et-env",
+              heading: "1. Base de données et variables d'environnement",
+              blocks: [
+                {
+                  type: "table",
+                  headers: ["Symptôme observé", "Cause vérifiée", "Correction"],
+                  rows: [
+                    [
+                      [
+                        { type: "code", text: "ER_TOO_LONG_IDENT" },
+                        { type: "text", text: " sur toutes les requêtes SQL et modifications dans " },
+                        { type: "code", text: ".env" },
+                        { type: "text", text: " sans effet" },
+                      ],
+                      [
+                        { type: "text", text: "La variable " },
+                        { type: "code", text: "DATABASE_URL" },
+                        { type: "text", text: " avait été corrompue (collée en double) dans l'UI CloudLinux (" },
+                        { type: "code", text: ".cl.selector/node-selector.json" },
+                        { type: "text", text: "). Comme Passenger l'injecte avant " },
+                        { type: "code", text: "server.js" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "process.loadEnvFile()" },
+                        { type: "text", text: " ne l'écrasait jamais." },
+                      ],
+                      [
+                        { type: "text", text: "Vider la section " },
+                        { type: "uiField", label: "Environment variables" },
+                        { type: "text", text: " de l'UI cPanel, garder " },
+                        { type: "code", text: "nodeapp/.env" },
+                        { type: "text", text: " (" },
+                        { type: "code", text: "0600" },
+                        { type: "text", text: ") comme source unique, puis " },
+                        { type: "uiButton", label: "RESTART" },
+                        { type: "text", text: " (" },
+                        { type: "link", label: "voir la règle source unique", href: "/fr/optimiser-nextjs/base-de-donnees-et-env/#source-unique-env" },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [
+                        { type: "text", text: "Échec de connexion MySQL alors que le mot de passe est correct" },
+                      ],
+                      [
+                        { type: "text", text: "Caractères réservés URI non encodés (" },
+                        { type: "code", text: "@" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "+" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "=" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "#" },
+                        { type: "text", text: ") dans " },
+                        { type: "code", text: "DATABASE_URL" },
+                        { type: "text", text: ", ou double encodage (" },
+                        { type: "code", text: "%2540" },
+                        { type: "text", text: ")." },
+                      ],
+                      [
+                        { type: "text", text: "Encoder le mot de passe une seule fois en percent-encoding (" },
+                        { type: "code", text: "@" },
+                        { type: "text", text: "→" },
+                        { type: "code", text: "%40" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "+" },
+                        { type: "text", text: "→" },
+                        { type: "code", text: "%2B" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "=" },
+                        { type: "text", text: "→" },
+                        { type: "code", text: "%3D" },
+                        { type: "text", text: ", " },
+                        { type: "code", text: "#" },
+                        { type: "text", text: "→" },
+                        { type: "code", text: "%23" },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [
+                        { type: "text", text: "Requête API bloquée ~30 s puis " },
+                        { type: "code", text: "HTTP 500" },
+                        { type: "text", text: " vers une BDD externe" },
+                      ],
+                      [
+                        { type: "text", text: "Pare-feu sortant du serveur cPanel bloquant le port TCP non standard (vérifié sur le port " },
+                        { type: "code", text: "27017" },
+                        { type: "text", text: " vers MongoDB Atlas, alors que le handshake TLS 1.3 passait depuis l'extérieur)." },
+                      ],
+                      [
+                        { type: "text", text: "Demander l'ouverture du port au support hébergeur, basculer sur MySQL local (" },
+                        { type: "code", text: "3306" },
+                        { type: "text", text: "), ou héberger l'application sur un VPS Docker." },
+                      ],
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "erreurs-build-nextjs",
+              heading: "2. Build Next.js et exécution LiteSpeed",
+              blocks: [
+                {
+                  type: "table",
+                  headers: ["Symptôme observé", "Cause vérifiée", "Correction"],
+                  rows: [
+                    [
+                      [
+                        { type: "code", text: "Error: open EEXIST" },
+                        { type: "text", text: " (" },
+                        { type: "code", text: "errno: -17" },
+                        { type: "text", text: ") et réponse " },
+                        { type: "code", text: "500" },
+                        { type: "text", text: " vide sur une route dynamique (même inexistante)" },
+                      ],
+                      [
+                        { type: "text", text: "Un paquet ESM-only (" },
+                        { type: "code", text: "next-mdx-remote" },
+                        { type: "text", text: ") était dans " },
+                        { type: "code", text: "serverExternalPackages" },
+                        { type: "text", text: ", ce qui faisait émettre à Webpack un " },
+                        { type: "code", text: "import(\"next-mdx-remote/rsc\")" },
+                        { type: "text", text: " dynamique incompatible avec LiteSpeed " },
+                        { type: "code", text: "lsnode" },
+                        { type: "text", text: " + Node 22." },
+                      ],
+                      [
+                        { type: "text", text: "Déplacer le paquet vers " },
+                        { type: "code", text: "transpilePackages" },
+                        { type: "text", text: " dans " },
+                        { type: "code", text: "next.config.ts" },
+                        { type: "text", text: " et vérifier qu'aucun " },
+                        { type: "code", text: "import(...)" },
+                        { type: "text", text: " dynamique ne subsiste dans le chunk compilé (" },
+                        { type: "link", label: "voir détails", href: "/fr/optimiser-nextjs/pieges-esm-et-rendu/#transpile-vs-external" },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [
+                        { type: "text", text: "Crash / " },
+                        { type: "code", text: "HTTP 500" },
+                        { type: "text", text: " sur une route avec " },
+                        { type: "code", text: "revalidate" },
+                        { type: "text", text: " et session" },
+                      ],
+                      [
+                        { type: "text", text: "Mélange de " },
+                        { type: "code", text: "export const revalidate = 60" },
+                        { type: "text", text: " / " },
+                        { type: "code", text: "generateStaticParams()" },
+                        { type: "text", text: " avec " },
+                        { type: "code", text: "cookies()" },
+                        { type: "text", text: " dans la même page." },
+                      ],
+                      [
+                        { type: "text", text: "Remplacer par " },
+                        { type: "code", text: "export const dynamic = \"force-dynamic\"" },
+                        { type: "text", text: " (" },
+                        { type: "link", label: "voir détails", href: "/fr/optimiser-nextjs/pieges-esm-et-rendu/#force-dynamic-cookies" },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [
+                        { type: "text", text: "Erreur " },
+                        { type: "code", text: "500" },
+                        { type: "text", text: " sur les routes BDD avec nom de paquet hashé (ex. " },
+                        { type: "code", text: "mysql2-d001e7885d96d3bd" },
+                        { type: "text", text: ")" },
+                      ],
+                      [
+                        { type: "text", text: "Build généré avec Turbopack au lieu de Webpack : Turbopack crée des symlinks hashés dans " },
+                        { type: "code", text: ".next/node_modules/" },
+                        { type: "text", text: " introuvables dans " },
+                        { type: "code", text: "nodevenv" },
+                        { type: "text", text: "." },
+                      ],
+                      [
+                        { type: "text", text: "Compiler systématiquement avec " },
+                        { type: "code", text: "next build --webpack" },
+                        { type: "text", text: " et supprimer " },
+                        { type: "code", text: ".next/node_modules" },
+                        { type: "text", text: " avant l'envoi (" },
+                        { type: "link", label: "voir pourquoi", href: "/fr/optimiser-nextjs/configuration-et-build/#pourquoi-webpack" },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [
+                        { type: "code", text: "MODULE_NOT_FOUND" },
+                        { type: "text", text: " après un déploiement CI/CD vert (ex. " },
+                        { type: "code", text: "@sentry/nextjs/orchestrion-runtime/register" },
+                        { type: "text", text: ")" },
+                      ],
+                      [
+                        { type: "text", text: "Nouvelle dépendance ajoutée dans " },
+                        { type: "code", text: "package.json" },
+                        { type: "text", text: " mais pas encore installée dans " },
+                        { type: "code", text: "nodevenv" },
+                        { type: "text", text: "." },
+                      ],
+                      [
+                        { type: "text", text: "Ouvrir " },
+                        { type: "uiPath", parts: ["Setup Node.js App"] },
+                        { type: "text", text: ", cliquer sur " },
+                        { type: "uiButton", label: "Run NPM Install" },
+                        { type: "text", text: " puis " },
+                        { type: "uiButton", label: "RESTART" },
+                        { type: "text", text: "." },
+                      ],
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "erreurs-ftps-dns-htaccess",
+              heading: "3. Déploiement FTPS, DNS et .htaccess",
+              blocks: [
+                {
+                  type: "table",
+                  headers: ["Symptôme observé", "Cause vérifiée", "Correction"],
+                  rows: [
+                    [
+                      [{ type: "text", text: "Connexion SSH refusée même avec clé importée et autorisée dans cPanel" }],
+                      [{ type: "text", text: "Accès SSH désactivé côté hébergeur mutualisé." }],
+                      [
+                        { type: "text", text: "Ne pas compter sur SSH : utiliser FTPS explicite (port 21) via GitHub Actions (" },
+                        { type: "link", label: "voir Module 4", href: "/fr/cicd-github-actions/compte-ftp-dedie/" },
+                        { type: "text", text: ")." },
+                      ],
+                    ],
+                    [
+                      [{ type: "text", text: "Appels API cPanel (" }, { type: "code", text: ":2083" }, { type: "text", text: ") bloqués depuis GitHub Actions" }],
+                      [{ type: "text", text: "Protection anti-bot filtrant les adresses IP cloud des runners CI." }],
+                      [{ type: "text", text: "Passer exclusivement par FTPS chrooté sur " }, { type: "code", text: "nodeapp/" }, { type: "text", text: "." }],
+                    ],
+                    [
+                      [{ type: "text", text: "Erreur " }, { type: "code", text: "SITE SYMLINK" }, { type: "text", text: " ou échec " }, { type: "code", text: "lftp mirror --delete" }],
+                      [{ type: "text", text: "Pure-FTPd refuse la création de symlinks, ou d'anciens fichiers " }, { type: "code", text: ".next/" }, { type: "text", text: " entrent en collision." }],
+                      [{ type: "text", text: "Exclure " }, { type: "code", text: "node_modules" }, { type: "text", text: ", lancer " }, { type: "code", text: "find dist -type l -delete" }, { type: "text", text: " et supprimer une fois l'ancien " }, { type: "code", text: ".next/" }, { type: "text", text: " sur le serveur si besoin." }],
+                    ],
+                    [
+                      [{ type: "text", text: "Le domaine apex marche mais " }, { type: "code", text: "www" }, { type: "text", text: " renvoie vers l'ancien hébergeur (ex. " }, { type: "code", text: "HTTP 402" }, { type: "text", text: ") ou une redirection " }, { type: "code", text: "301" }, { type: "text", text: " inattendue" }],
+                      [{ type: "text", text: "Enregistrement " }, { type: "code", text: "www" }, { type: "text", text: " laissé en CNAME vers l'ancien hébergeur, ou vieille règle " }, { type: "code", text: "301" }, { type: "text", text: " dans " }, { type: "code", text: "public_html/.htaccess" }, { type: "text", text: "." }],
+                      [{ type: "text", text: "Mettre à jour à la fois " }, { type: "code", text: "@" }, { type: "text", text: " et " }, { type: "code", text: "www" }, { type: "text", text: " en enregistrements " }, { type: "code", text: "A" }, { type: "text", text: ", et nettoyer " }, { type: "code", text: ".htaccess" }, { type: "text", text: " en gardant le bloc " }, { type: "code", text: "CLOUDLINUX PASSENGER CONFIGURATION" }, { type: "text", text: "." }],
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              id: "erreur-stderr-10mo",
+              heading: "4. Lire un fichier stderr.log bloqué (> 10 Mo)",
+              blocks: [
+                {
+                  type: "paragraph",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "Dans cPanel, ",
+                    },
+                    { type: "uiField", label: "File Manager" },
+                    {
+                      type: "text",
+                      text: " (et son API) refuse d'ouvrir un fichier dépassant 10 Mo. Quand ",
+                    },
+                    { type: "code", text: "stderr.log" },
+                    {
+                      type: "text",
+                      text: " devient illisible (cas vécu à 16,9 Mo), procédez ainsi pour récupérer la trace exacte en moins d'une minute :",
+                    },
+                  ],
+                },
+                {
+                  type: "steps",
+                  items: [
+                    [{ type: "text", text: "Dans " }, { type: "uiPath", parts: ["File Manager", "/home/CPANEL_USER/nodeapp/"] }, { type: "text", text: ", renommez " }, { type: "code", text: "stderr.log" }, { type: "text", text: " en " }, { type: "code", text: "stderr.log.old" }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Redémarrez l'application (bouton " }, { type: "uiButton", label: "RESTART" }, { type: "text", text: " ou mise à jour de " }, { type: "code", text: "tmp/restart.txt" }, { type: "text", text: ") pour que LiteSpeed ouvre un nouveau fichier " }, { type: "code", text: "stderr.log" }, { type: "text", text: "." }],
+                    [{ type: "text", text: "Reproduisez une seule fois la requête en erreur." }],
+                    [{ type: "text", text: "Ouvrez le nouveau " }, { type: "code", text: "stderr.log" }, { type: "text", text: " (quelques Ko) pour lire la stack trace complète." }],
+                    [{ type: "text", text: "Supprimez " }, { type: "code", text: "stderr.log.old" }, { type: "text", text: " pour libérer le quota disque." }],
+                  ],
+                },
+                {
+                  type: "callout",
+                  variant: "note",
+                  title: "Contribuer à ce playbook",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "Vous avez rencontré une autre erreur réelle sur le cPanel AVG ? Ajoutez une entrée (symptôme exact, cause prouvée, correction vérifiée) via Pull Request dans ",
+                    },
+                    { type: "code", text: "lib/guide/content-fr.ts" },
+                    { type: "text", text: " et " },
+                    { type: "code", text: "lib/guide/content-en.ts" },
+                    { type: "text", text: " — sans jamais inclure de secret ni d'IP réelle." },
+                  ],
+                },
+              ],
+            },
+          ],
+          related: [
+            { moduleSlug: "optimiser-nextjs", chapterSlug: "pieges-esm-et-rendu" },
+            { moduleSlug: "cicd-github-actions", chapterSlug: "workflow-github-actions" },
+          ],
         },
         {
           slug: "express-fastify-nestjs",
           title: "Adapter Express, Fastify ou NestJS",
-          summary: "Conventions d'entrée server.js et gestion de process.env.PORT hors Next.js.",
-          status: "draft",
+          summary:
+            "Principes généraux validés sur CloudLinux pour les serveurs Node.js sans Next.js.",
+          status: "ready",
           intro: [
-            [{ type: "text", text: "Ce chapitre couvrira les projets Node.js classiques qui n'utilisent pas Next.js." }],
+            [
+              {
+                type: "text",
+                text: "Le fonctionnement de CloudLinux / LiteSpeed décrit dans le ",
+              },
+              {
+                type: "link",
+                label: "Module 1",
+                href: "/fr/comprendre-cpanel/vue-d-ensemble/",
+              },
+              {
+                type: "text",
+                text: " s'applique aussi aux backends Node.js classiques (Express, Fastify, NestJS). Seule l'étape de build change par rapport à Next.js.",
+              },
+            ],
           ],
-          sections: [],
+          sections: [
+            {
+              id: "regles-communes-nodejs",
+              heading: "1. Règles communes sur CloudLinux",
+              blocks: [
+                {
+                  type: "bullets",
+                  items: [
+                    [{ type: "bold", text: "Écouter sur " }, { type: "code", text: "process.env.PORT" }, { type: "text", text: " :" }, { type: "text", text: " ne codez jamais un port fixe (comme " }, { type: "code", text: "3000" }, { type: "text", text: " uniquement) sans lire " }, { type: "code", text: "process.env.PORT" }, { type: "text", text: " fourni par LiteSpeed/Passenger." }],
+                    [{ type: "bold", text: "Charger " }, { type: "code", text: ".env" }, { type: "text", text: " dans " }, { type: "code", text: "server.js" }, { type: "text", text: " :" }, { type: "text", text: " utilisez le même wrapper Node 22 (" }, { type: "code", text: "process.loadEnvFile()" }, { type: "text", text: ") et laissez la section " }, { type: "uiField", label: "Environment variables" }, { type: "text", text: " vide dans cPanel." }],
+                    [{ type: "bold", text: "Compiler en local / CI :" }, { type: "text", text: " envoyez le dossier compilé (" }, { type: "code", text: "dist/" }, { type: "text", text: ") et un " }, { type: "code", text: "package.json" }, { type: "text", text: " sans " }, { type: "code", text: "devDependencies" }, { type: "text", text: "." }],
+                    [{ type: "bold", text: "Ne jamais uploader " }, { type: "code", text: "node_modules" }, { type: "text", text: " :" }, { type: "text", text: " lancez " }, { type: "uiButton", label: "Run NPM Install" }, { type: "text", text: " dans cPanel pour conserver le symlink vers " }, { type: "code", text: "nodevenv" }, { type: "text", text: "." }],
+                  ],
+                },
+                {
+                  type: "code",
+                  filename: "server.js (modèle générique Express / NestJS / Fastify)",
+                  language: "javascript",
+                  code: `'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const envPath = path.join(__dirname, '.env');
+if (typeof process.loadEnvFile === 'function' && fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+
+process.env.NODE_ENV = process.env.NODE_ENV || 'production';
+
+// Remplacez par le point d'entrée compilé de votre projet (ex. ./dist/main.js pour NestJS)
+require('./dist/index.js');`,
+                },
+              ],
+            },
+            {
+              id: "perimetre-verifie",
+              heading: "2. Ce qui reste à compléter avec vos retours",
+              blocks: [
+                {
+                  type: "callout",
+                  variant: "note",
+                  title: "Périmètre vérifié",
+                  segments: [
+                    {
+                      type: "text",
+                      text: "Les migrations réelles documentées jusqu'ici dans ce guide concernent Next.js. Aucune erreur spécifique à Fastify ou NestJS n'est encore enregistrée : dès que vous déployez un service de ce type sur le cPanel AVG, ajoutez ses particularités ici (build, adaptateur HTTP, dépendances natives).",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          related: [
+            { moduleSlug: "depannage-et-nodejs", chapterSlug: "playbook-erreurs" },
+            { moduleSlug: "deploiement-manuel", chapterSlug: "preparer-archive" },
+          ],
         },
       ],
     },
